@@ -1,0 +1,10 @@
+{
+  "video": "base.mp4",
+  "trechos": [[18, 220, 3], [222, 344, 3], [346, 459, 1]],
+  "inicio": 24, "solta": 210, "estouro": 358,
+  "caneta": "caneta.json", "caneta_faixa": [23, 211], "caneta_offset": [0, 16],
+  "alto": [570, 640], "alvo": [560, 880], "escala": 1.05, "n_sopros": 9,
+  "texto": "IDEIA", "subtexto": "Escreva algo...",
+  "chao": [1872, 1914], "pernas": [285, 830],
+  "mao_frente": [348, 368], "parede_limpa": [240, 340, 10], "mao_ate_y": 640
+}

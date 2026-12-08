@@ -1,0 +1,8 @@
+{
+  "video": "base.mp4", "q0": 30, "q1": 195,
+  "impacto": 73, "ponto": [532, 396],
+  "cabeca_q": 87, "cabeca": [735, 872], "acima_cabeca": 95,
+  "caixa": [150, 930, 96, 404], "raio": 54, "rabo": [[596, 652], [640, 456]],
+  "pergunta": "Como faz isso?",
+  "n_blocos": 7, "chao": [1810, 1890], "pernas": [360, 790], "braco_ate_y": 560
+}

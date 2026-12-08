@@ -1,0 +1,5 @@
+{
+  "cenas": ["luz/luz.mov", "murro/murro.mov", "tesoura/tesoura.mov", "sopro/sopro.mov", "lente/lente.mov"],
+  "transicoes": ["esq", "zoom", "cima", "dir"],
+  "sobreposicao": 8
+}

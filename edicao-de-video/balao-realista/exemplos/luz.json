@@ -1,0 +1,8 @@
+{
+  "video": "base.mp4", "q0": 45, "q1": 200,
+  "linhas": ["4 efeitos que", "ninguém pula"], "estilo": "branco",
+  "balao": {"cx": 628, "topo": 262, "base": 512, "rabo": [530, 596, 510], "raio": 70},
+  "corda": {"teto": [300, 0], "comprimento": 372},
+  "pega": 93, "solta": 110, "acende": 110,
+  "maos": "maos.json", "maos_q0": 60
+}

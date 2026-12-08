@@ -1,0 +1,8 @@
+{
+  "video": "base.mp4", "q0": 95, "q1": 215,
+  "caixa": [245, 1015, 170, 470], "raio": 58, "rabo": [[540, 615], [595, 560]],
+  "corte_x": 640, "entra": 137, "rasga": 152, "fim_rasgo": 156,
+  "tiques": [139, 143, 147, 151],
+  "esquerda": "Eu não", "direita": "sei fazer", "hora": "10:42", "tam_texto": 76,
+  "parede_limpa": [1, 40, 4], "busca_ponta": [400, 900, 700], "mao_ate_y": 620
+}

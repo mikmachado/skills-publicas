@@ -1,0 +1,7 @@
+{
+  "video": "base.mp4", "q0": 0, "q1": 178,
+  "caixa": [118, 962, 852, 1078], "raio": 46,
+  "app": "Reels", "quando": "agora",
+  "titulo": "Seu Reels teve 12 visualizações", "sub": "Toque para ver os detalhes",
+  "limpa": 22, "sumir": 150, "limiar": 22
+}
