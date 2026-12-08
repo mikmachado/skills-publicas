@@ -12,7 +12,7 @@ Tem também o balão **"Como faz isso?"** levando um murro, para usar como ganch
 
 ![](guia/imagens/video.jpg)
 
-**[Guia completo no Google Docs](GUIA_LINK)**: como gravar, como pedir ao Claude e o que dá para trocar. · [Imagens de cada efeito](guia/README.md)
+**[Guia completo no Google Docs](https://docs.google.com/document/d/1xbUwOHLLs3Cs36oDw6Eyngj20SHVmvG2sdWNVjLXwpE/edit)**: como gravar, como pedir ao Claude e o que dá para trocar. · [Imagens de cada efeito](guia/README.md)
 
 ## Como instalar
 
