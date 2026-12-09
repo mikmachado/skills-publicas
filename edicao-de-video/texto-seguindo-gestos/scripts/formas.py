@@ -131,6 +131,9 @@ class Forma:
             s.tb = np.minimum.accumulate(s.tb[::-1])[::-1]
         if c.get("varredura"):                              # ignora a mão: varre do começo ao fim no tempo do gesto
             s.tb = np.linspace(s.g0 + 0.1, s.fecha, s.B)
+        if c.get("chaves"):                                 # [[t, fração do caminho]…] medidos do dedo: aparece junto com ele
+            ch = sorted(c["chaves"], key=lambda k: k[1])
+            s.tb = np.interp(np.linspace(0, 1, s.B), [k[1] for k in ch], [k[0] for k in ch])
 
     def revela(s):
         """quando cada pedaço do caminho aparece: onde a mão passa (projeção da ponta da mão no caminho);
@@ -247,6 +250,8 @@ def forma_quadro(F, t, alfa, alfa_s):
         Q, dq = caminho_desloc(F, dd)
         disp = (a1 - a0) * dq[-1] * 0.96
         if not txt.strip(): continue
+        if F.c.get("repetir"):
+            linha_repetida(F, t, txt, a0, a1, Q, dq, dd, alfa, alfa_s, op, sobe); continue
         tam = F.tam; w = larg(txt, tam)
         if w > disp: tam = int(tam * disp / w); w = larg(txt, tam)
         esp = min(F.c.get("espaco_max", 1.45 if not F.c.get("por_traco") else 1.0), disp / w)
@@ -264,6 +269,29 @@ def forma_quadro(F, t, alfa, alfa_s):
             sc = back((t - tr) / 0.25) if t - tr < 0.25 else 1.0
             anc = F.c.get("ancora", 0.80 if dd >= 0 else 0.12)   # "ancora": 0.5 = letra centrada no traço (ondas)
             stamp(alfa, alfa_s, ch, tam, x, y, ang, sc, op, ancora=anc)
+
+def linha_repetida(F, t, txt, a0, a1, Q, dq, dd, alfa, alfa_s, op, sobe):
+    """"repetir": a frase se repete até encher o trecho e desliza no sentido do traço ("rolar" px/s);
+    as letras somem suave nas pontas do trecho (nada de letra no canto)"""
+    tam = F.tam; un = txt.strip() + F.c.get("separador", "  •  ")
+    per = larg(un, tam); ini, fim = a0 * dq[-1], a1 * dq[-1]
+    u = ini - per + (t * F.c.get("rolar", 70)) % per
+    fade = F.c.get("fade_ponta", 45)
+    anc = F.c.get("ancora", 0.80 if dd >= 0 else 0.12)
+    for ch in un * (int((fim - ini) / per) + 3):
+        g, adv = glifo(ch, tam); meio = u + adv / 2; u += adv
+        if meio > fim: break
+        if ch == " " or meio < ini: continue
+        tr = F.t_rev(meio / dq[-1] * F.L)
+        if t < tr: continue
+        e = min(1.0, (meio - ini) / fade, (fim - meio) / fade)
+        if e <= 0: continue
+        x = np.interp(meio, dq, Q[:, 0]); y = np.interp(meio, dq, Q[:, 1]) - sobe
+        m1, m2 = max(0, meio - 18), min(dq[-1], meio + 18)
+        ang = math.degrees(math.atan2(np.interp(m2, dq, Q[:, 1]) - np.interp(m1, dq, Q[:, 1]),
+                                      np.interp(m2, dq, Q[:, 0]) - np.interp(m1, dq, Q[:, 0])))
+        sc = back((t - tr) / 0.25) if t - tr < 0.25 else 1.0
+        stamp(alfa, alfa_s, ch, tam, x, y, ang, sc, op * e, ancora=anc)
 
 def letras_em_pe(F, t, alfa, alfa_s, op, sobe):
     """letras em pé quicando sobre o traço (zigue-zague apertado): espaçadas na horizontal, a base de cada
@@ -307,11 +335,261 @@ def bloco_quadro(B, t, alfa, alfa_s):
             x += glifo(" ", tam)[1]
         y += tam * 1.08
 
+# ---------- "para trás" e "muitos" ----------
+# forma com "tras": t  -> no gesto de jogar pra trás, a forma recua (encolhe e sobe um pouco) e passa
+#                          para TRÁS da pessoa (máscara da pessoa em CFG["mascara"]) e fica lá
+# CFG["muitos"]         -> no gesto de "muitos", tudo vai pra trás e a tela enche de linhas de texto
+MUITOS = CFG.get("muitos")
+TRAS_DUR, TRAS_ESC = CFG.get("tras_dur", 0.55), CFG.get("tras_escala", 0.8)
+for F in FORMAS:
+    F.tras = F.c.get("tras")
+    if MUITOS and F.tras is None and F.sai > MUITOS["t"]: F.tras = MUITOS["t"]
+    x0, y0 = F.pts.min(0); x1, y1 = F.pts.max(0); F.centro = ((x0 + x1) / 2, (y0 + y1) / 2)
+    if F.tras is not None: F.sai = max(F.sai, 99)
+
+def suave(x): x = min(max(x, 0), 1); return x * x * (3 - 2 * x)
+
+def empurra(a, s_, F, u):
+    """recuo para trás: pequeno impulso (cresce) e depois encolhe e sobe"""
+    e = suave((u - 0.18) / 0.82)
+    sc = (1 + 0.07 * math.sin(math.pi * min(u / 0.3, 1))) * (1 - (1 - TRAS_ESC) * e)
+    cx, cy = F.centro; dy = -45 * e
+    M = np.float32([[sc, 0, cx - sc * cx], [0, sc, cy - sc * cy + dy]])
+    return (cv2.warpAffine(a, M, (W, H), flags=cv2.INTER_LINEAR),
+            cv2.warpAffine(s_, M, (W, H), flags=cv2.INTER_LINEAR))
+
+def tira_linha(txt, tam):
+    """uma linha de texto pré-desenhada (alfa) para o 'muitos'"""
+    wd = int(larg(txt, tam)) + 40; hh = int(tam * 1.3)
+    st = np.zeros((hh, wd), np.float32); x = 20
+    for ch in txt:
+        g, adv = glifo(ch, tam); gh, gw = g.shape
+        l = int(x + adv / 2 - gw / 2); x += adv
+        a, b = max(0, l), min(wd, l + gw)
+        if b > a: np.maximum(st[:gh, a:b], g[:, a - l:b - l].astype(np.float32) / 255, out=st[:gh, a:b])
+    return st
+
+LINHAS_M = []
+if MUITOS:
+    rng = np.random.default_rng(MUITOS.get("seed", 7))
+    frases = MUITOS["frases"]; y = MUITOS.get("y0", 60); i = 0
+    cx_m, cy_m = MUITOS.get("origem", [540, 1050])
+    while y < MUITOS.get("y1", 1560):
+        tam = int(rng.uniform(*MUITOS.get("tam", [52, 100])))
+        txt = "   ".join(frases[(i + k) % len(frases)] for k in range(8))
+        st = tira_linha(txt, tam)
+        off = rng.uniform(0, st.shape[1] * 0.4)
+        vel = MUITOS.get("vel", 40) * (1 if i % 2 else -1) * rng.uniform(0.7, 1.3)
+        atraso = MUITOS.get("dur", 1.4) * min(1, abs(y + tam * 0.6 - cy_m) / 1000)
+        LINHAS_M.append(dict(st=st, y=int(y), off=off, vel=vel, t=MUITOS["t"] + 0.1 + atraso))
+        y += tam * MUITOS.get("entrelinha", 1.12); i += 1
+
+def muitos_quadro(t, alfa, alfa_s):
+    op_m = MUITOS.get("opacidade", 0.9)
+    for L in LINHAS_M:
+        if t < L["t"]: continue
+        st = L["st"]; u = (t - L["t"]) / 0.3
+        sc = back(u) if u < 1 else 1.0
+        if sc <= 0.02: continue
+        hh, wd = st.shape
+        x0 = -int(L["off"] + L["vel"] * (t - L["t"])) % max(1, wd // 3) - wd // 3
+        if sc != 1.0:
+            M = np.float32([[sc, 0, (1 - sc) * W / 2 + x0 * sc], [0, sc, L["y"] + (1 - sc) * hh / 2]])
+            a = cv2.warpAffine(st, M, (W, H)) * op_m
+            np.maximum(alfa, a, out=alfa); np.maximum(alfa_s, a, out=alfa_s); continue
+        a0, a1 = max(0, -x0), min(wd, W - x0)
+        y0, y1 = L["y"], min(H, L["y"] + hh)
+        if a1 <= a0 or y1 <= y0: continue
+        seg = st[:y1 - y0, a0:a1] * op_m
+        np.maximum(alfa[y0:y1, x0 + a0:x0 + a1], seg, out=alfa[y0:y1, x0 + a0:x0 + a1])
+        np.maximum(alfa_s[y0:y1, x0 + a0:x0 + a1], seg, out=alfa_s[y0:y1, x0 + a0:x0 + a1])
+
+# ---------- túnel de texto ----------
+# CFG["tuneis"]: anéis de texto em volta da pessoa, vindo da profundidade em direção à câmera (perspectiva),
+# girando; ficam ATRÁS da pessoa (ela fica "dentro" do túnel). Os anéis vão nascendo durante o gesto de
+# círculos (g0..g1). Com "tras", o túnel recua como as formas. Campos: cx cy (centro), aspecto (ry/rx),
+# r0 (raio na profundidade 1), zmin zmax, aneis, vel (voltas de profundidade/s), giro (graus/s), frases, tam
+class Tunel:
+    def __init__(s, c):
+        s.c = c; s.g0, s.g1 = c["g0"], c["g1"]; s.sai = c.get("sai", 99); s.tras = c.get("tras")
+        if MUITOS and s.tras is None: s.tras = MUITOS["t"]
+        s.centro = (c["cx"], c["cy"]); s.maos = c.get("maos", [0, 1])
+        s.R0 = c.get("r0", 600); s.tam = c.get("tam", 92)
+        s.sprites = [s.anel(fr) for fr in c["frases"]]
+    def anel(s, frase):
+        R, tam = s.R0, s.tam; M_ = int(R + tam * 1.6); D = 2 * M_
+        sp = np.zeros((D, D), np.float32)
+        circ = 2 * math.pi * R; un = frase.strip() + "  •  "
+        rep = max(1, int(circ / larg(un, tam))); txt = un * rep
+        esp = circ / larg(txt, tam); u = 0.0
+        for ch in txt:
+            g, adv = glifo(ch, tam); meio = u + adv * esp / 2; u += adv * esp
+            if ch == " ": continue
+            phi = math.pi + meio / R                     # começa à esquerda, sentido horário
+            x, y = M_ + R * math.cos(phi), M_ + R * math.sin(phi)
+            ang = math.degrees(math.atan2(math.cos(phi), -math.sin(phi)))
+            gh, gw = g.shape
+            M = cv2.getRotationMatrix2D((gw / 2, gh * 0.8), -ang, 1.0)
+            M[0, 2] += x - gw / 2; M[1, 2] += y - gh * 0.8
+            np.maximum(sp, cv2.warpAffine(g, M, (D, D)).astype(np.float32) / 255, out=sp)
+        return sp
+    def desenha(s, t, alfa, alfa_s, alfa_f=None, alfa_sf=None):
+        c = s.c
+        if t < s.g0 or t > s.sai + 0.45: return
+        op_g = 1.0 if t < s.sai else max(0.0, 1 - (t - s.sai) / 0.4)
+        if s.tras is not None and t > s.tras:                     # depois de ir pra trás fica mais leve
+            op_g *= 1 - (1 - c.get("opacidade_tras", 0.6)) * suave((t - s.tras) / 0.6)
+        if c.get("espiral"):
+            op_g *= suave((t - s.g0) / c.get("entrada", 0.5))
+            frente = alfa_f is not None and (s.tras is None or t < s.tras)
+            return s.espiral(t, op_g, alfa, alfa_s, alfa_f if frente else alfa, alfa_sf if frente else alfa_s)
+        n = c.get("aneis", 9); zmin, zmax = c.get("zmin", 0.5), c.get("zmax", 7.0)
+        vel = c.get("vel", 0.13); asp = c.get("aspecto", 1.15)
+        cx, cy = s.centro
+        for k in range(n):
+            nasce = s.g0 + (s.g1 - s.g0) * 0.85 * k / max(1, n - 1)    # anéis aparecem durante o gesto
+            if t < nasce: continue
+            p = (k / n + (t - s.g0) * vel) % 1.0
+            z = zmax * (zmin / zmax) ** p; sc = 1.0 / z
+            op = op_g * suave((t - nasce) / 0.4) * suave(p / 0.18) * suave((1 - p) / 0.12)
+            op *= c.get("opacidade", 0.95)
+            if op <= 0.01 or sc * s.R0 < 40: continue
+            sp = s.sprites[k % len(s.sprites)]; D = sp.shape[0]
+            th = math.radians(c.get("giro", 22) * (1 if k % 2 else -1) * (t - s.g0) + k * 37)
+            cs, sn = math.cos(th) * sc, math.sin(th) * sc
+            # x' = cx + sc*(R(th) * (p - D/2)), com y esticado (aspecto)
+            M = np.float32([[cs, -sn, 0], [sn * asp, cs * asp, 0]])
+            M[0, 2] = cx - (M[0, 0] * D / 2 + M[0, 1] * D / 2)
+            M[1, 2] = cy - (M[1, 0] * D / 2 + M[1, 1] * D / 2)
+            a = cv2.warpAffine(sp, M, (W, H), flags=cv2.INTER_LINEAR) * op
+            np.maximum(alfa, a, out=alfa); np.maximum(alfa_s, a, out=alfa_s)
+
+def giro_dedo(d, cx, cy):
+    """ângulo (rad, horário na tela, só cresce) que o dedo já deu EM VOLTA DO EIXO DO TÚNEL (cx, cy), em cada quadro.
+    d["pontos"] = [[t, x, y], …] ponta do dedo marcada À MÃO quadro a quadro (o rastreio do Vision perde o dedo em
+    círculos grandes e rápidos — foi o que deixou o túnel fora de sincronia). Sem "pontos", usa a mão d["mao"] do maos2.npy."""
+    tt = np.arange(N) / FPS
+    if "pontos" in d:
+        P = np.array(d["pontos"], float); tk, xk, yk = P[:, 0], P[:, 1], P[:, 2]
+    else:
+        p = PS[d.get("mao", 1)]; ok = np.isfinite(p[:, 0]) & (p[:, 1] < d.get("y_descanso", 1450))
+        tk, xk, yk = tt[ok], p[ok, 0], p[ok, 1]
+    ak = np.unwrap(np.arctan2(yk - cy, xk - cx))
+    ang = np.interp(tt, tk, ak)
+    t0, t1 = d["t0"], d.get("t1", tk[-1])
+    ang0 = float(np.interp(t0, tk, ak))
+    A = np.where(tt >= t0, np.maximum(ang - ang0, 0), 0); A[tt > t1] = 0
+    return np.maximum.accumulate(A), ang0
+
+def _espiral(s, t, op_g, ab, sb, af, sf):
+    """túnel em ESPIRAL 3D (igual ao do Park Güell): frases numa hélice de várias entradas em volta do eixo
+    do túnel, saindo minúsculas do fundo (ponto de fuga em cx,cy) e vindo até a câmera em perspectiva.
+    Letra mais longe que a pessoa (dist_pessoa, mm) vai atrás dela; mais perto, na frente."""
+    c = s.c; Fz = c.get("foco", 1500.0); CX0, CY0 = W / 2, H / 2
+    ax, ay = (c["cx"] - CX0) / Fz, (c["cy"] - CY0) / Fz
+    PASSO, ZF, ZS = c.get("passo", 6500.0), c.get("z_fundo", 22000.0), c.get("z_sai", 380.0)
+    Dp = c.get("dist_pessoa", 1300.0); tam = 200
+    if c.get("frente_ate_tras") and af is not ab: Dp = 1e12      # antes do gesto pra trás: tudo NA FRENTE dela
+    s_cab = c.get("vel_mm", 6500.0) * (t - s.g0) + c.get("pre_mm", 0.0)
+    D = c.get("desenhar")
+    # o túnel se DESENHA com o dedo e anda COM o dedo:
+    #  1ª volta: a espiral fica parada e a ponta do texto vai exatamente até o ângulo do dedo;
+    #  depois: o túnel inteiro gira junto com o dedo (dedo parado = túnel parado) e o resto vai aparecendo.
+    if D:
+        if not hasattr(s, "_giro"): s._giro = giro_dedo(D, c["cx"], c["cy"])
+        if t < D["t0"]: return
+        fi = min(int(round(t * FPS)), N - 1)
+        Ad, ang0 = s._giro[0][fi], s._giro[1]
+        A1 = D.get("volta1", 2 * math.pi); A2 = max(Ad - A1, 0)
+        s_cab0 = c.get("pre_mm", 0.0); s_cab = s_cab0 - A2 * PASSO / (2 * math.pi) * D.get("passo_por_volta", 1.0)
+    for li, (frase, R, Hl, fase) in enumerate(c["linhas_3d"]):
+        fase = math.radians(fase); k = Hl / tam
+        unid = frase + "   "
+        larg_ = [glifo(ch, tam)[1] * k + 0.075 * Hl for ch in unid]
+        circ = math.hypot(2 * math.pi * R, PASSO)
+        omega, dz = 2 * math.pi / circ, PASSO / circ
+        sv = s_cab / dz
+        hor = c.get("horario", False)       # True: gira no sentido HORÁRIO na tela (como o dedo); a frase entra
+        sg = 1 if hor else -1               # de trás pra frente, para continuar lendo certo (sem espelhar)
+        seq = list(zip(unid, larg_))[::-1] if hor else list(zip(unid, larg_))
+        if D:
+            sh, sh0 = s_cab / dz, s_cab0 / dz
+            s_nom = (ZF - D.get("z_dedo", 4000.0)) / dz
+            s_d = s_nom + ((sg * (ang0 - (fase + sg * omega * s_nom)) + math.pi) % (2 * math.pi) - math.pi) / omega   # letra que nasce onde o dedo começa
+            if D.get("so_linha1") and li != D.get("linha1", 0): continue
+            per = sum(larg_) + c.get("intervalo", 2.6) * Hl * 3
+            off = (s_d - sh0) % per; sh += off; sh0 += off; sv = sh   # a frase COMEÇA ("O TEXTO…") onde o dedo começa
+            u_d = sh0 - s_d; borda = D.get("borda", 0.3)
+            frente_ = min(Ad, A1); atras_ = A2 * D.get("mais", 1.0)     # depois da 1ª volta: chegam voltas novas do lado da câmera
+            if li != D.get("linha1", li): frente_ = atras_ = A2 * D.get("mais", 1.0)   # 1ª volta só com uma frase (lê melhor)
+        while sv > 0:
+            pos = sv
+            for ch, wl in seq:
+                s0 = pos - wl; pos = s0
+                if ch == " " or s0 <= 0: continue
+                z0 = ZF - s0 * dz
+                if z0 < ZS or z0 > ZF: continue
+                if Hl * Fz / z0 < 7: continue
+                g, adv = glifo(ch, tam); gh, gw = g.shape
+                def P3(sv_, er):
+                    th = fase + sg * omega * sv_; zz = ZF - sv_ * dz; rr = R + er
+                    return (ax * zz + rr * math.cos(th), ay * zz + rr * math.sin(th), zz)
+                if hor: sL = s0 + wl - (wl - gw * k) / 2 - gw * k; sR = sL + gw * k
+                else:   sL = s0 + wl; sR = sL - gw * k
+                base = -0.30 * tam * k; topo = base + gh * k
+                q = [P3(sL, topo), P3(sR, topo), P3(sR, base), P3(sL, base)]
+                if min(p[2] for p in q) < 150: continue
+                tela = np.float32([[CX0 + Fz * p[0] / p[2], CY0 + Fz * p[1] / p[2]] for p in q])
+                if tela[:, 0].max() < -50 or tela[:, 0].min() > W + 50 or tela[:, 1].max() < -50 or tela[:, 1].min() > H + 50: continue
+                if np.ptp(tela[:, 0]) > 2600 or np.ptp(tela[:, 1]) > 2600: continue
+                a = suave(s0 / 2500.0) * (1 - suave((1100 - z0) / 700)) * op_g
+                if "buraco" in c and z0 <= Dp:                # na frente: nada em cima do rosto (buraco em volta da cabeça)
+                    bx, by, br = c["buraco"]
+                    d_ = math.hypot(tela[:, 0].mean() - bx, (tela[:, 1].mean() - by) * 0.85)
+                    a *= suave((d_ - br) / 110)
+                if D:                                     # e = quanto esta letra está à frente da 1ª, no sentido do dedo (rad)
+                    e = -sg * omega * ((sh - (s0 + wl / 2)) - u_d)
+                    a *= suave((frente_ - e) / borda) if e >= 0 else suave((atras_ + e) / borda)
+                if a <= 0.01: continue
+                x0, y0 = np.floor(tela.min(0)).astype(int); x1, y1 = np.ceil(tela.max(0)).astype(int)
+                cx0, cy0, cx1, cy1 = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H)
+                if cx1 <= cx0 or cy1 <= cy0: continue
+                M = cv2.getPerspectiveTransform(np.float32([[0, 0], [gw, 0], [gw, gh], [0, gh]]), tela - np.float32([cx0, cy0]))
+                w_ = cv2.warpPerspective(g, M, (cx1 - cx0, cy1 - cy0), flags=cv2.INTER_LINEAR).astype(np.float32) / 255 * a
+                A, S_ = (ab, sb) if z0 > Dp else (af, sf)
+                np.maximum(A[cy0:cy1, cx0:cx1], w_, out=A[cy0:cy1, cx0:cx1])
+                np.maximum(S_[cy0:cy1, cx0:cx1], w_, out=S_[cy0:cy1, cx0:cx1])
+            sv = pos - c.get("intervalo", 2.6) * Hl * 3
+Tunel.espiral = _espiral
+
+TUNEIS = [Tunel(c) for c in CFG.get("tuneis", [])]
+
 def quadro(f):
     t = f / FPS
     alfa = np.zeros((H, W), np.float32); alfa_s = np.zeros((H, W), np.float32)
-    for F in FORMAS: forma_quadro(F, t, alfa, alfa_s)
+    alfa_b = np.zeros((H, W), np.float32); alfa_sb = np.zeros((H, W), np.float32)   # atrás da pessoa
+    for T in TUNEIS:                                           # túnel: sempre atrás da pessoa
+        a = np.zeros((H, W), np.float32); s_ = np.zeros((H, W), np.float32)
+        T.desenha(t, a, s_, alfa, alfa_s)
+        if T.tras is not None and t >= T.tras: a, s_ = empurra(a, s_, T, min(1, (t - T.tras) / TRAS_DUR))
+        np.maximum(alfa_b, a, out=alfa_b); np.maximum(alfa_sb, s_, out=alfa_sb)
+    for F in FORMAS:
+        if F.tras is None:
+            forma_quadro(F, t, alfa, alfa_s); continue
+        a = np.zeros((H, W), np.float32); s_ = np.zeros((H, W), np.float32)
+        forma_quadro(F, t, a, s_)
+        if t < F.tras:
+            np.maximum(alfa, a, out=alfa); np.maximum(alfa_s, s_, out=alfa_s); continue
+        u = (t - F.tras) / TRAS_DUR
+        a, s_ = empurra(a, s_, F, min(u, 1))
+        if u < 0.3: np.maximum(alfa, a, out=alfa); np.maximum(alfa_s, s_, out=alfa_s)
+        else:       np.maximum(alfa_b, a, out=alfa_b); np.maximum(alfa_sb, s_, out=alfa_sb)
     for B in CFG.get("blocos", []): bloco_quadro(B, t, alfa, alfa_s)
+    if MUITOS and t >= MUITOS["t"]:
+        # quando a tela enche, as formas antigas somem (senão embolam com as linhas novas)
+        k_ = 1 - suave((t - MUITOS["t"]) / MUITOS.get("some_antigas", 0.8))
+        for X in (alfa, alfa_s, alfa_b, alfa_sb): X *= k_
+        muitos_quadro(t, alfa_b, alfa_sb)
     brilho = np.zeros((H, W), np.float32)                      # luz na ponta das mãos durante o gesto
     if CFG.get("luz_na_mao", True):
         for F in FORMAS:
@@ -320,39 +598,62 @@ def quadro(f):
                     if np.isfinite(PS[k][f, 0]):
                         cv2.circle(brilho, (int(PS[k][f, 0]), int(PS[k][f, 1])), 10, 1.0, -1, cv2.LINE_AA)
         brilho = cv2.GaussianBlur(brilho, (0, 0), 7) * 0.9
-    return alfa, alfa_s, brilho
+    return alfa, alfa_s, brilho, alfa_b, alfa_sb
+
+MASCARA = CFG.get("mascara", "mascara")
+def mascara(f):
+    m = cv2.imread(f"{MASCARA}/{f+1:04d}.png", cv2.IMREAD_GRAYSCALE)
+    if m is None: return None
+    if m.shape != (H, W): m = cv2.resize(m, (W, H))
+    m = np.clip((m.astype(np.float32) / 255 - 0.25) / 0.5, 0, 1)
+    if espelhado(f): m = cv2.flip(m, 1)
+    return cv2.GaussianBlur(m, (0, 0), 1.2)
 
 BRANCO = 255.0
-def compor(f, img, crua=False):
-    if espelhado(f): img = cv2.flip(img, 1)
-    alfa, alfa_s, brilho = quadro(f)
-    im = img.astype(np.float32); B = BRANCO
+def sombrear(im, alfa, alfa_s, B):
     # sombra forte: halo largo + sombra projetada + contorno escuro justo (lê em fundo colorido)
     halo = cv2.GaussianBlur(alfa_s, (0, 0), 14) * 1.6
     proj = np.roll(cv2.GaussianBlur(alfa_s, (0, 0), 5), (7, 4), (0, 1)) * 0.85
     borda = cv2.GaussianBlur(cv2.dilate(alfa_s, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))), (0, 0), 1.2) * 0.7
     sombra = np.clip(np.maximum(np.maximum(halo, proj), borda) * SOMBRA, 0, 0.82)
-    im *= (1 - sombra[..., None])
+    im = im * (1 - sombra[..., None])
+    return im * (1 - alfa[..., None]) + B * alfa[..., None]
+
+def compor(f, img, crua=False):
+    if espelhado(f): img = cv2.flip(img, 1)
+    alfa, alfa_s, brilho, alfa_b, alfa_sb = quadro(f)
+    im = img.astype(np.float32); B = BRANCO
+    if alfa_b.any() and "chao_y" in CFG:               # nada de texto de trás passando por cima da mesa/chão
+        yy = np.arange(H, dtype=np.float32)[:, None]
+        corte = np.clip((CFG["chao_y"] - yy) / 25, 0, 1)
+        alfa_b = alfa_b * corte; alfa_sb = alfa_sb * corte
+    if alfa_b.any():                                   # texto atrás: a pessoa volta por cima
+        m = mascara(f)
+        atras = sombrear(im, alfa_b, alfa_sb, B)
+        im = atras if m is None else im * m[..., None] + atras * (1 - m[..., None])
     im = im * (1 - brilho[..., None]) + B * brilho[..., None]
-    im = im * (1 - alfa[..., None]) + B * alfa[..., None]
+    im = sombrear(im, alfa, alfa_s, B)
     if crua: return im
     return np.clip(im, 0, 255).astype(np.uint8)
 
 def render_hdr(trc):
     """compõe direto nos valores HLG/PQ do base.mp4 (10 bits, BT.2020), sem passar por SDR.
-    Branco do texto = 100% do sinal (HLG): com 85% o texto parecia acinzentado."""
+    Branco do texto = 100% do sinal (HLG): 85% fica acinzentado."""
     global BRANCO
     BRANCO = CFG.get("branco_hdr", 1.0) * 255
-    rd = subprocess.Popen(["ffmpeg", "-v", "error", "-i", "base.mp4", "-vf", "scale=in_range=tv:in_color_matrix=bt2020",
-                           "-f", "rawvideo", "-pix_fmt", "bgr48le", "-"], stdout=subprocess.PIPE)
+    f0, f1, saida = 0, N, "video_mudo.mp4"
+    if "--faixa" in sys.argv:                       # render em partes paralelas: --faixa de ate saida.mp4
+        i = sys.argv.index("--faixa"); f0, f1, saida = int(sys.argv[i + 1]), min(N, int(sys.argv[i + 2])), sys.argv[i + 3]
+    rd = subprocess.Popen(["ffmpeg", "-v", "error", "-i", "base.mp4", "-vf", f"select=between(n\\,{f0}\\,{f1 - 1}),scale=in_range=tv:in_color_matrix=bt2020",
+                           "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr48le", "-"], stdout=subprocess.PIPE)
     wr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr48le", "-s", f"{W}x{H}",
                            "-r", str(FPS), "-i", "-", "-vf", "scale=out_range=tv:out_color_matrix=bt2020",
                            "-c:v", "libx265", "-preset", "slow", "-crf", "12", "-pix_fmt", "yuv420p10le", "-tag:v", "hvc1",
                            "-x265-params", f"colorprim=bt2020:transfer={trc}:colormatrix=bt2020nc:range=limited:log-level=error",
                            "-color_primaries", "bt2020", "-color_trc", trc, "-colorspace", "bt2020nc",
-                           "video_mudo.mp4"], stdin=subprocess.PIPE)
+                           saida], stdin=subprocess.PIPE)
     tam = W * H * 6
-    for f in range(N):
+    for f in range(f0, f1):
         buf = rd.stdout.read(tam)
         if len(buf) < tam: break
         img = np.frombuffer(buf, np.uint16).reshape(H, W, 3).astype(np.float32) / 257.0

@@ -12,7 +12,7 @@ BIN="$HOME/.cache/texto-seguindo-gestos"; mkdir -p "$BIN"
 [ -x "$BIN/corpo" ] || swiftc -O "$SK/corpo.swift" -o "$BIN/corpo"
 
 # vídeo do iPhone costuma ser HDR (HLG/Dolby Vision, 10 bits). Tratado como vídeo comum fica APAGADO.
-TRC=$(ffprobe -v error -select_streams v:0 -show_entries stream=color_transfer -of csv=p=0 "$VID")
+TRC=$(ffprobe -v error -select_streams v:0 -show_entries stream=color_transfer -of csv=p=0 "$VID" | head -1 | tr -d ", ")
 rm -rf quadros quadros_cor; mkdir -p quadros quadros_cor
 if [ "$TRC" = "arib-std-b67" ] || [ "$TRC" = "smpte2084" ]; then
   echo "== vídeo HDR ($TRC): base.mp4 continua HDR 10 bits; quadros/ = cópia SDR só para rastrear e conferir"

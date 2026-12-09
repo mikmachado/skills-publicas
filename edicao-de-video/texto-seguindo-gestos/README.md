@@ -8,6 +8,9 @@ Você fala para a câmera e, a cada frase, **desenha uma forma no ar com as mão
 - **linha**: a mão varre na horizontal (o texto sempre lê da esquerda pra direita)
 - **zigue-zague** e **ondas**: uma palavra por traço, ou a frase fazendo a onda
 - **oval de fechamento**: arco por cima da cabeça + a mão descendo pelo lado
+- **túnel de texto**: dedo fazendo círculos — a frase se desenha junto com o dedo e o túnel gira com ele
+- **mão pra trás**: empurra ou joga a mão pra trás e o texto passa para TRÁS de você
+- **muitos**: abrindo e fechando os dedos, a tela enche de texto atrás de você
 
 O Claude rastreia as duas mãos (Vision da Apple), detecta os gestos, sugere a forma e a frase de cada um, mostra uma prévia para você conferir e entrega o vídeo com texto branco grosso e sombra forte. Vídeo **HDR do iPhone continua HDR** (não fica apagado) e o arquivo final cabe no limite de envio do celular.
 
@@ -38,5 +41,6 @@ O Claude rastreia as duas mãos (Vision da Apple), detecta os gestos, sugere a f
 - Linha de preferência da esquerda para a direita de quem assiste (se fizer ao contrário, a skill espelha só aquele trecho).
 - Não cubra o rosto com a mão no meio do gesto.
 - Diga ao Claude a ordem das formas que você fez — ajuda a conferir o que ele detectou.
+- Vídeo sem fala também funciona: o Claude escreve as frases e corta as pausas.
 
 Feito com o Claude.
