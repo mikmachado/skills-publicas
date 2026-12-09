@@ -17,6 +17,8 @@ Você fala para a câmera e, a cada frase, **desenha uma forma no ar com as mão
 
 O Claude rastreia as duas mãos (Vision da Apple), detecta os gestos, sugere a forma e a frase de cada um, mostra uma prévia para você conferir e entrega o vídeo com texto branco grosso e sombra forte. Vídeo **HDR do iPhone continua HDR** (não fica apagado) e o arquivo final cabe no limite de envio do celular.
 
+**[Guia completo no Google Docs](https://docs.google.com/document/d/1tCkDwVP-ZmgS7cisWVsaD6CYY2OniH1cKvirFuC9TFc/edit)**: imagens de cada gesto, como gravar e prompts prontos para colar no Claude.
+
 ## Como instalar
 
 1. Tenha o [Claude Code](https://claude.com/claude-code) num **Mac** com `ffmpeg` e Python 3:
