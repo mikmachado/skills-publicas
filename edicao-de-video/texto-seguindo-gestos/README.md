@@ -10,7 +10,10 @@ Você fala para a câmera e, a cada frase, **desenha uma forma no ar com as mão
 - **oval de fechamento**: arco por cima da cabeça + a mão descendo pelo lado
 - **túnel de texto**: dedo fazendo círculos — a frase se desenha junto com o dedo e o túnel gira com ele
 - **mão pra trás**: empurra ou joga a mão pra trás e o texto passa para TRÁS de você
-- **muitos**: abrindo e fechando os dedos, a tela enche de texto atrás de você
+- **muitos**: abrindo e fechando os dedos, a tela enche de texto atrás de você (e enche de novo se você repetir o gesto)
+- **título revelado nas mãos**: começa com as mãos juntas e, ao abrir, o título aparece entre elas e depois vai pra trás
+- **digitar no ar**: o texto da chamada final é digitado em fonte de máquina de escrever, com cursor
+- **palavras em cor**: destaque a palavra-chave de cada frase em laranja (ou na cor que quiser)
 
 O Claude rastreia as duas mãos (Vision da Apple), detecta os gestos, sugere a forma e a frase de cada um, mostra uma prévia para você conferir e entrega o vídeo com texto branco grosso e sombra forte. Vídeo **HDR do iPhone continua HDR** (não fica apagado) e o arquivo final cabe no limite de envio do celular.
 
@@ -32,6 +35,8 @@ O Claude rastreia as duas mãos (Vision da Apple), detecta os gestos, sugere a f
    > "Usa a skill texto-seguindo-gestos neste vídeo. Eu faço um arco, depois um quadrado, depois um círculo e termino com uma linha."
 
    > "Esse vídeo não tem fala. Faz o texto seguindo meus gestos com estas frases: ..."
+
+   > "Junta estes dois vídeos (o segundo é a chamada final). Revela o título quando eu abro as mãos, destaca palavras em laranja e, quando eu digito no ar, digita o texto em fonte de máquina."
 
 ## Dicas de gravação
 

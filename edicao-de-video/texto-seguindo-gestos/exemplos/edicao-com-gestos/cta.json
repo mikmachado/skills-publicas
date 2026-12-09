@@ -1,0 +1,146 @@
+{
+ "_sobre": "CTA (usa só a 2ª vez, a partir de 5,5 s): arco do dedo por cima da cabeça + texto digitado no gesto de digitar.",
+ "quadros": "quadros",
+ "mascara": "mascara",
+ "luz_na_mao": false,
+ "cores": [
+  "#FF7A1A"
+ ],
+ "formas": [
+  {
+   "_gesto": "6,5-7,8 s dedo sobe pela esquerda, passa por cima da cabeça e desce pela direita | v2: arco simétrico (meia elipse) centrado",
+   "tipo": "caminho",
+   "pontos": [
+    [
+     150,
+     1080
+    ],
+    [
+     163,
+     914
+    ],
+    [
+     202,
+     760
+    ],
+    [
+     264,
+     627
+    ],
+    [
+     345,
+     526
+    ],
+    [
+     439,
+     462
+    ],
+    [
+     540,
+     440
+    ],
+    [
+     641,
+     462
+    ],
+    [
+     735,
+     526
+    ],
+    [
+     816,
+     627
+    ],
+    [
+     878,
+     760
+    ],
+    [
+     917,
+     914
+    ],
+    [
+     930,
+     1080
+    ]
+   ],
+   "suave": true,
+   "linhas": [
+    "SKILL  ATUALIZADA  COM  MUITO  *SUCESSO*"
+   ],
+   "desl": [
+    12
+   ],
+   "maos": [
+    1
+   ],
+   "g0": 6.5,
+   "g1": 7.8,
+   "fecha": 7.8,
+   "sai": 8.3,
+   "tam": 100,
+   "chaves": [
+    [
+     6.55,
+     0.0
+    ],
+    [
+     6.77,
+     0.1967
+    ],
+    [
+     6.84,
+     0.2869
+    ],
+    [
+     6.97,
+     0.3993
+    ],
+    [
+     7.1,
+     0.5024
+    ],
+    [
+     7.23,
+     0.6027
+    ],
+    [
+     7.37,
+     0.6823
+    ],
+    [
+     7.5,
+     0.7638
+    ],
+    [
+     7.62,
+     0.8688
+    ],
+    [
+     7.77,
+     1.0
+    ]
+   ],
+   "espaco_max": 1.6
+  }
+ ],
+ "digitar": [
+  {
+   "_gesto": "8,6-11,5 s gesto de digitar na mesa",
+   "linhas": [
+    "Comenta *MÃO*",
+    "e pegue o guia",
+    "agora mesmo."
+   ],
+   "tam": 104,
+   "y0": 140,
+   "t0": 8.6,
+   "cps": 15,
+   "entrelinha": 1.22,
+   "fonte": [
+    "/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc",
+    2
+   ]
+  }
+ ]
+}

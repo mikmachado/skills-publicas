@@ -20,6 +20,51 @@ CFG = json.load(open(sys.argv[sys.argv.index("--projeto") + 1] if "--projeto" in
 QUADROS = CFG.get("quadros", "quadros")
 SOMBRA = CFG.get("sombra", 1.0)          # força da sombra (1 = padrão forte)
 
+# ---------- palavras coloridas ----------
+# no projeto, *PALAVRA* = cor 1 e ^PALAVRA^ = cor 2 (CFG["cores"], hex). As letras marcadas viram caracteres
+# de uso privado (mesma largura); o texto é desenhado branco e, numa 2ª passada (MODO = nº da cor), só as
+# letras daquela cor são desenhadas de novo e pintadas por cima.
+PUA = 0xF0000
+def _marca(txt):
+    out, cor = [], 0
+    for ch in txt:
+        if ch == "*": cor = 0 if cor == 1 else 1; continue
+        if ch == "^": cor = 0 if cor == 2 else 2; continue
+        out.append(chr(PUA + (cor - 1) * 0x4000 + ord(ch)) if cor else ch)
+    return "".join(out)
+def _conv(o, k=""):
+    if isinstance(o, str): return o if k.startswith("_") or k in ("quadros", "mascara", "fonte") else _marca(o)
+    if isinstance(o, list): return [_conv(x, k) for x in o]
+    if isinstance(o, dict): return {kk: _conv(v, kk) for kk, v in o.items()}
+    return o
+CFG = _conv(CFG)
+def base_cor(ch):
+    o = ord(ch)
+    return (chr((o - PUA) % 0x4000), (o - PUA) // 0x4000 + 1) if o >= PUA else (ch, 0)
+def plano(txt): return "".join(base_cor(c)[0] for c in txt)
+CORES = CFG.get("cores", ["#FF6A1A", "#FFD21F"])
+_todos = json.dumps(CFG, ensure_ascii=False)
+USA_COR = [m for m in range(1, len(CORES) + 1) if any(PUA + (m - 1) * 0x4000 <= ord(c) < PUA + m * 0x4000 for c in _todos)]
+MODO = 0          # 0 = passada branca; m = só as letras da cor m
+def por_modo(fn):
+    """sprite pré-desenhado em cada passada (branca e uma por cor)"""
+    global MODO
+    m0, r = MODO, []
+    for m in range(len(CORES) + 1): MODO = m; r.append(fn())
+    MODO = m0; return r
+def _hex(h): return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float) / 255
+COR_VAL = [None] + [_hex(h)[::-1] * 255 for h in CORES]          # BGR 0-255 (SDR); render_hdr troca para HLG
+def cores_hlg(ganho):
+    M = np.array([[0.6274, 0.3293, 0.0433], [0.0691, 0.9195, 0.0114], [0.0164, 0.0880, 0.8956]])
+    out = [None]
+    for h in CORES:
+        c = _hex(h); lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+        E = np.clip(M @ lin, 0, 1)
+        a, b, cc = 0.17883277, 0.28466892, 0.55991073
+        sig = np.where(E <= 1 / 12, np.sqrt(3 * E), a * np.log(np.maximum(12 * E - b, 1e-9)) + cc)
+        out.append(sig[::-1] * 255 * ganho)
+    return out
+
 def back(x):
     x = min(max(x, 0), 1); c = 2.0; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
 
@@ -180,18 +225,93 @@ class Forma:
         return s.tb[min(s.B - 1, max(0, int(u / s.L * (s.B - 1))))]
 
 _cache = {}
-def glifo(ch, tam):
-    k = (ch, tam)
+def glifo(ch, tam, fonte=None):
+    b, c = base_cor(ch)
+    mostra = MODO == 0 or c == MODO
+    k = (b, tam, mostra, fonte)
     if k not in _cache:
-        f = ImageFont.truetype(FONTE, tam, index=8)
-        im = Image.new("L", (int(f.getlength(ch)) + 14, int(tam * 1.3)))
-        ImageDraw.Draw(im).text((7, tam * 0.08), ch, font=f, fill=255)
-        _cache[k] = (np.array(im), f.getlength(ch))
+        f = ImageFont.truetype(FONTE, tam, index=8) if fonte is None else ImageFont.truetype(fonte[0], tam, index=fonte[1])
+        im = Image.new("L", (int(f.getlength(b)) + 14, int(tam * 1.3)))
+        if mostra: ImageDraw.Draw(im).text((7, tam * 0.08), b, font=f, fill=255)
+        _cache[k] = (np.array(im), f.getlength(b))
     return _cache[k]
 
 def larg(txt, tam): return sum(glifo(c, tam)[1] for c in txt)
 
-FORMAS = [Forma(c) for c in CFG.get("formas", [])]
+class Titulo:
+    """CFG["titulos"]: título que se REVELA entre as mãos que abrem (começa com as mãos fechadas/juntas).
+    linhas = [[texto, tam, y_base]…]; cx = centro; abre = [[t, meia_largura_px]…] medidas da distância das mãos
+    ao centro (a letra aparece quando a abertura passa por ela); tras/sai como nas formas."""
+    def __init__(s, c):
+        s.c = c; s.linhas = c["linhas"]; s.cx = c.get("cx", W / 2)
+        ab = np.array(c["abre"], float); s.ta, s.hw = ab[:, 0], np.maximum.accumulate(ab[:, 1])
+        s.g0, s.g1 = float(s.ta[0]), float(s.ta[-1]); s.fecha = s.g1; s.sai = c.get("sai", 99); s.maos = []
+        ys = [l[2] for l in s.linhas]; xs = [larg(l[0], l[1]) for l in s.linhas]
+        s.pts = np.array([[s.cx - max(xs) / 2, min(ys) - max(l[1] for l in s.linhas)], [s.cx + max(xs) / 2, max(ys)]], float)
+    def t_rev(s, dx):
+        return float(np.interp(dx, s.hw, s.ta)) if dx <= s.hw[-1] else s.ta[-1]
+    def desenha(s, t, alfa, alfa_s):
+        if t < s.g0 or t > s.sai + 0.45: return
+        op = 1.0 if t < s.sai else max(0.0, 1 - (t - s.sai) / 0.4)
+        for txt, tam, yb in s.linhas:
+            x = s.cx - larg(txt, tam) / 2
+            for ch in txt:
+                g, adv = glifo(ch, tam); meio = x + adv / 2; x += adv
+                if ch == " ": continue
+                tr = s.t_rev(abs(meio - s.cx))
+                if t < tr: continue
+                u = (t - tr) / 0.3
+                sc = back(u) if u < 1 else 1.0
+                stamp(alfa, alfa_s, ch, tam, meio, yb, 0, sc, op * min(1, u * 3 + 0.2))
+
+FORMAS = [Forma(c) for c in CFG.get("formas", [])] + [Titulo(c) for c in CFG.get("titulos", [])]
+
+# ---------- texto DIGITADO (gesto de digitar) ----------
+# CFG["digitar"]: [{linhas, tam, y0, fonte: [arquivo, índice], entrelinha, cps (letras/s), cursor, sai,
+#   teclas: [[t, nº de letras já digitadas]…] opcional}] -> sem "teclas", cada palavra começa quando é falada
+FONTE_MAQ = ["/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc", 2]
+def _tempos_digitar(D):
+    cps = D.get("cps", 16); ts = []; t = D.get("t0", 0); depois = D.get("t0", 0)
+    for li, txt in enumerate(D["linhas"]):
+        for wi, w in enumerate(txt.split(" ")):
+            ws = palavra_t(plano(w).upper().strip(",.?!:;"), depois) if not D.get("teclas") else None
+            if ws is not None and ws > depois - 0.05: t = max(t, ws); depois = ws
+            for ch in w: ts.append(t); t += 1 / cps
+            if wi < len(txt.split(" ")) - 1: ts.append(t); t += 1 / cps     # espaço
+    if D.get("teclas"):
+        k = np.array(D["teclas"], float); ts = list(np.interp(np.arange(1, len(ts) + 1), k[:, 1], k[:, 0]))
+    return ts
+DIGITAR = CFG.get("digitar", [])
+for D in DIGITAR:
+    D["_ts"] = None
+def digitar_quadro(D, t, alfa, alfa_s):
+    if D["_ts"] is None: D["_ts"] = _tempos_digitar(D)
+    ts = D["_ts"]
+    if t < ts[0] - 0.4 or t > D.get("sai", 99) + 0.45: return
+    op = 1.0 if t < D.get("sai", 99) else max(0.0, 1 - (t - D["sai"]) / 0.4)
+    fonte = tuple(D.get("fonte", FONTE_MAQ)); tam = D.get("tam", 90)
+    larg_f = lambda txt: sum(glifo(c, tam, fonte)[1] for c in txt)
+    x_esq = D.get("x0", (W - max(larg_f(l) for l in D["linhas"])) / 2)
+    y = D.get("y0", 260); i = 0; cur = None
+    for txt in D["linhas"]:
+        x = x_esq if not D.get("centro") else (W - larg_f(txt)) / 2
+        for j, ch in enumerate(txt):
+            g, adv = glifo(ch, tam, fonte)
+            if t >= ts[i]:
+                u = (t - ts[i]) / 0.09
+                sc = 1 + 0.25 * (1 - min(u, 1))
+                if ch != " ": stamp(alfa, alfa_s, ch, tam, x + adv / 2, y + tam, 0, sc, op, fonte=fonte)
+                cur = (x + adv, y)
+            i += 1; x += adv
+        y += tam * D.get("entrelinha", 1.25)
+    if D.get("cursor", True) and not MODO and t >= ts[0] - 0.4:
+        if cur is None: cur = (x_esq, D.get("y0", 260))
+        digitando = any(0 <= t - tt < 0.25 for tt in ts)
+        if digitando or (t % 0.9) < 0.5:
+            x0c, y0c = int(cur[0] + 6), int(cur[1] + tam * 0.25)
+            bar = np.zeros((H, W), np.float32)
+            cv2.rectangle(bar, (x0c, y0c), (x0c + max(4, tam // 14), int(cur[1] + tam * 1.12)), op, -1)
+            np.maximum(alfa, bar, out=alfa); np.maximum(alfa_s, bar, out=alfa_s)
 
 # ---------- blocos (trechos sem gesto): palavras entram no tempo da fala ----------
 words = []
@@ -208,8 +328,9 @@ def palavra_t(txt, depois):
     return depois
 
 # ---------- desenho ----------
-def stamp(alfa, alfa_s, ch, tam, x, y, ang, sc, op, ancora=0.80):
-    g, adv = glifo(ch, tam)
+def stamp(alfa, alfa_s, ch, tam, x, y, ang, sc, op, ancora=0.80, fonte=None):
+    if MODO and base_cor(ch)[1] != MODO: return
+    g, adv = glifo(ch, tam, fonte)
     gh, gw = g.shape
     M = cv2.getRotationMatrix2D((gw / 2, gh * ancora), -ang, sc)
     M[0, 2] += x - gw / 2; M[1, 2] += y - gh * ancora
@@ -231,7 +352,7 @@ def forma_quadro(F, t, alfa, alfa_s):
     if t < F.g0 - 0.1 or t > F.sai + 0.45: return
     op = 1.0 if t < F.sai else max(0.0, 1 - (t - F.sai) / 0.4)
     sobe = 0 if t < F.sai else (t - F.sai) * 60
-    if F.traco:
+    if F.traco and not MODO:
         linha = np.zeros((H, W), np.float32)
         u = np.linspace(0, F.L, F.B); vis = F.tb <= t
         pts = np.stack([np.interp(u, F.d, F.pts[:, 0]), np.interp(u, F.d, F.pts[:, 1]) - sobe], 1)
@@ -325,7 +446,7 @@ def bloco_quadro(B, t, alfa, alfa_s):
     for txt, tam in B["linhas"]:
         x = (W - larg(txt, tam)) / 2
         for w in txt.split(" "):
-            ws = palavra_t(w, depois); depois = ws
+            ws = palavra_t(plano(w), depois); depois = ws
             for ch in w:
                 g, adv = glifo(ch, tam)
                 if t >= ws:
@@ -343,7 +464,7 @@ MUITOS = CFG.get("muitos")
 TRAS_DUR, TRAS_ESC = CFG.get("tras_dur", 0.55), CFG.get("tras_escala", 0.8)
 for F in FORMAS:
     F.tras = F.c.get("tras")
-    if MUITOS and F.tras is None and F.sai > MUITOS["t"]: F.tras = MUITOS["t"]
+    if MUITOS and F.tras is None and F.sai > MUITOS["t"] and F.g0 < MUITOS["t"]: F.tras = MUITOS["t"]
     x0, y0 = F.pts.min(0); x1, y1 = F.pts.max(0); F.centro = ((x0 + x1) / 2, (y0 + y1) / 2)
     if F.tras is not None: F.sai = max(F.sai, 99)
 
@@ -369,26 +490,34 @@ def tira_linha(txt, tam):
         if b > a: np.maximum(st[:gh, a:b], g[:, a - l:b - l].astype(np.float32) / 255, out=st[:gh, a:b])
     return st
 
-LINHAS_M = []
-if MUITOS:
-    rng = np.random.default_rng(MUITOS.get("seed", 7))
-    frases = MUITOS["frases"]; y = MUITOS.get("y0", 60); i = 0
-    cx_m, cy_m = MUITOS.get("origem", [540, 1050])
-    while y < MUITOS.get("y1", 1560):
-        tam = int(rng.uniform(*MUITOS.get("tam", [52, 100])))
+def linhas_muitos(M):
+    L_ = []
+    rng = np.random.default_rng(M.get("seed", 7))
+    frases = M["frases"]; y = M.get("y0", 60); i = 0
+    cx_m, cy_m = M.get("origem", [540, 1050])
+    while y < M.get("y1", 1560):
+        tam = int(rng.uniform(*M.get("tam", [52, 100])))
         txt = "   ".join(frases[(i + k) % len(frases)] for k in range(8))
         st = tira_linha(txt, tam)
         off = rng.uniform(0, st.shape[1] * 0.4)
-        vel = MUITOS.get("vel", 40) * (1 if i % 2 else -1) * rng.uniform(0.7, 1.3)
-        atraso = MUITOS.get("dur", 1.4) * min(1, abs(y + tam * 0.6 - cy_m) / 1000)
-        LINHAS_M.append(dict(st=st, y=int(y), off=off, vel=vel, t=MUITOS["t"] + 0.1 + atraso))
-        y += tam * MUITOS.get("entrelinha", 1.12); i += 1
+        vel = M.get("vel", 40) * (1 if i % 2 else -1) * rng.uniform(0.7, 1.3)
+        atraso = M.get("dur", 1.4) * min(1, abs(y + tam * 0.6 - cy_m) / 1000)
+        st = por_modo(lambda txt=txt, tam=tam: tira_linha(txt, tam))
+        L_.append(dict(st=st, y=int(y), off=off, vel=vel, t=M["t"] + 0.1 + atraso))
+        y += tam * M.get("entrelinha", 1.12); i += 1
+    return L_
 
-def muitos_quadro(t, alfa, alfa_s):
-    op_m = MUITOS.get("opacidade", 0.9)
-    for L in LINHAS_M:
+LINHAS_M = linhas_muitos(MUITOS) if MUITOS else []
+# "muitos_extra": outras telas cheias (mesmo formato do "muitos", com "t" e "sai") que NÃO apagam o resto:
+# ficam atrás da pessoa por baixo de uma frase/bloco que esteja na tela (ex.: "apenas com os meus gestos")
+MUITOS_X = [(M, linhas_muitos(M)) for M in CFG.get("muitos_extra", [])]
+
+def muitos_quadro(t, alfa, alfa_s, M=None, LIN=None):
+    M = M or MUITOS; LIN = LINHAS_M if LIN is None else LIN
+    op_m = M.get("opacidade", 0.9)
+    for L in LIN:
         if t < L["t"]: continue
-        st = L["st"]; u = (t - L["t"]) / 0.3
+        st = L["st"][MODO]; u = (t - L["t"]) / 0.3
         sc = back(u) if u < 1 else 1.0
         if sc <= 0.02: continue
         hh, wd = st.shape
@@ -412,10 +541,10 @@ def muitos_quadro(t, alfa, alfa_s):
 class Tunel:
     def __init__(s, c):
         s.c = c; s.g0, s.g1 = c["g0"], c["g1"]; s.sai = c.get("sai", 99); s.tras = c.get("tras")
-        if MUITOS and s.tras is None: s.tras = MUITOS["t"]
+        if MUITOS and s.tras is None and s.g0 < MUITOS["t"]: s.tras = MUITOS["t"]
         s.centro = (c["cx"], c["cy"]); s.maos = c.get("maos", [0, 1])
         s.R0 = c.get("r0", 600); s.tam = c.get("tam", 92)
-        s.sprites = [s.anel(fr) for fr in c["frases"]]
+        s.sprites = [por_modo(lambda fr=fr: s.anel(fr)) for fr in c["frases"]]
     def anel(s, frase):
         R, tam = s.R0, s.tam; M_ = int(R + tam * 1.6); D = 2 * M_
         sp = np.zeros((D, D), np.float32)
@@ -454,7 +583,7 @@ class Tunel:
             op = op_g * suave((t - nasce) / 0.4) * suave(p / 0.18) * suave((1 - p) / 0.12)
             op *= c.get("opacidade", 0.95)
             if op <= 0.01 or sc * s.R0 < 40: continue
-            sp = s.sprites[k % len(s.sprites)]; D = sp.shape[0]
+            sp = s.sprites[k % len(s.sprites)][MODO]; D = sp.shape[0]
             th = math.radians(c.get("giro", 22) * (1 if k % 2 else -1) * (t - s.g0) + k * 37)
             cs, sn = math.cos(th) * sc, math.sin(th) * sc
             # x' = cx + sc*(R(th) * (p - D/2)), com y esticado (aspecto)
@@ -501,7 +630,7 @@ def _espiral(s, t, op_g, ab, sb, af, sf):
         fi = min(int(round(t * FPS)), N - 1)
         Ad, ang0 = s._giro[0][fi], s._giro[1]
         A1 = D.get("volta1", 2 * math.pi); A2 = max(Ad - A1, 0)
-        s_cab0 = c.get("pre_mm", 0.0); s_cab = s_cab0 - A2 * PASSO / (2 * math.pi) * D.get("passo_por_volta", 1.0)
+        s_cab0 = c.get("pre_mm", 0.0); s_cab = s_cab0 + D.get("sentido", -1) * A2 * PASSO / (2 * math.pi) * D.get("passo_por_volta", 1.0)   # "sentido": 1 = o túnel gira pro outro lado (use se girar contra o dedo)
     for li, (frase, R, Hl, fase) in enumerate(c["linhas_3d"]):
         fase = math.radians(fase); k = Hl / tam
         unid = frase + "   "
@@ -527,6 +656,7 @@ def _espiral(s, t, op_g, ab, sb, af, sf):
             for ch, wl in seq:
                 s0 = pos - wl; pos = s0
                 if ch == " " or s0 <= 0: continue
+                if MODO and base_cor(ch)[1] != MODO: continue
                 z0 = ZF - s0 * dz
                 if z0 < ZS or z0 > ZF: continue
                 if Hl * Fz / z0 < 7: continue
@@ -564,32 +694,57 @@ Tunel.espiral = _espiral
 
 TUNEIS = [Tunel(c) for c in CFG.get("tuneis", [])]
 
-def quadro(f):
-    t = f / FPS
-    alfa = np.zeros((H, W), np.float32); alfa_s = np.zeros((H, W), np.float32)
-    alfa_b = np.zeros((H, W), np.float32); alfa_sb = np.zeros((H, W), np.float32)   # atrás da pessoa
+def desenha_forma(F, t, alfa, alfa_s):
+    if isinstance(F, Titulo): F.desenha(t, alfa, alfa_s)
+    else: forma_quadro(F, t, alfa, alfa_s)
+
+def _elementos(t, novos, alfa, alfa_s, alfa_b, alfa_sb):
+    MT = MUITOS["t"] if MUITOS else 1e9
     for T in TUNEIS:                                           # túnel: sempre atrás da pessoa
+        if (T.g0 >= MT) != novos: continue
         a = np.zeros((H, W), np.float32); s_ = np.zeros((H, W), np.float32)
         T.desenha(t, a, s_, alfa, alfa_s)
         if T.tras is not None and t >= T.tras: a, s_ = empurra(a, s_, T, min(1, (t - T.tras) / TRAS_DUR))
         np.maximum(alfa_b, a, out=alfa_b); np.maximum(alfa_sb, s_, out=alfa_sb)
     for F in FORMAS:
+        if (F.g0 >= MT) != novos: continue
         if F.tras is None:
-            forma_quadro(F, t, alfa, alfa_s); continue
+            desenha_forma(F, t, alfa, alfa_s); continue
         a = np.zeros((H, W), np.float32); s_ = np.zeros((H, W), np.float32)
-        forma_quadro(F, t, a, s_)
+        desenha_forma(F, t, a, s_)
         if t < F.tras:
             np.maximum(alfa, a, out=alfa); np.maximum(alfa_s, s_, out=alfa_s); continue
         u = (t - F.tras) / TRAS_DUR
         a, s_ = empurra(a, s_, F, min(u, 1))
         if u < 0.3: np.maximum(alfa, a, out=alfa); np.maximum(alfa_s, s_, out=alfa_s)
         else:       np.maximum(alfa_b, a, out=alfa_b); np.maximum(alfa_sb, s_, out=alfa_sb)
-    for B in CFG.get("blocos", []): bloco_quadro(B, t, alfa, alfa_s)
+    for B in CFG.get("blocos", []):
+        if (B["t0"] >= MT) == novos: bloco_quadro(B, t, alfa, alfa_s)
+    for D in DIGITAR:
+        if (D.get("t0", 0) >= MT) == novos: digitar_quadro(D, t, alfa, alfa_s)
+
+def quadro(f):
+    t = f / FPS
+    alfa = np.zeros((H, W), np.float32); alfa_s = np.zeros((H, W), np.float32)
+    alfa_b = np.zeros((H, W), np.float32); alfa_sb = np.zeros((H, W), np.float32)   # atrás da pessoa
+    _elementos(t, False, alfa, alfa_s, alfa_b, alfa_sb)
     if MUITOS and t >= MUITOS["t"]:
         # quando a tela enche, as formas antigas somem (senão embolam com as linhas novas)
         k_ = 1 - suave((t - MUITOS["t"]) / MUITOS.get("some_antigas", 0.8))
         for X in (alfa, alfa_s, alfa_b, alfa_sb): X *= k_
-        muitos_quadro(t, alfa_b, alfa_sb)
+        sai_m = MUITOS.get("sai", 1e9)
+        if t < sai_m + 0.6:
+            am = np.zeros((H, W), np.float32); sm = np.zeros((H, W), np.float32)
+            muitos_quadro(t, am, sm)
+            km = 1 - suave((t - sai_m) / 0.6)          # "sai": a tela cheia some antes do próximo gesto
+            np.maximum(alfa_b, am * km, out=alfa_b); np.maximum(alfa_sb, sm * km, out=alfa_sb)
+    for M2, LIN2 in MUITOS_X:
+        if M2["t"] <= t < M2.get("sai", 1e9) + 0.6:
+            am = np.zeros((H, W), np.float32); sm = np.zeros((H, W), np.float32)
+            muitos_quadro(t, am, sm, M2, LIN2)
+            km = (1 - suave((t - M2.get("sai", 1e9)) / 0.6)) * M2.get("opacidade_total", 1.0)
+            np.maximum(alfa_b, am * km, out=alfa_b); np.maximum(alfa_sb, sm * km, out=alfa_sb)
+    _elementos(t, True, alfa, alfa_s, alfa_b, alfa_sb)
     brilho = np.zeros((H, W), np.float32)                      # luz na ponta das mãos durante o gesto
     if CFG.get("luz_na_mao", True):
         for F in FORMAS:
@@ -605,7 +760,11 @@ def mascara(f):
     m = cv2.imread(f"{MASCARA}/{f+1:04d}.png", cv2.IMREAD_GRAYSCALE)
     if m is None: return None
     if m.shape != (H, W): m = cv2.resize(m, (W, H))
-    m = np.clip((m.astype(np.float32) / 255 - 0.25) / 0.5, 0, 1)
+    lo, faixa = CFG.get("mascara_corte", [0.25, 0.5])      # corte mais baixo = fios de cabelo contam como pessoa
+    m = np.clip((m.astype(np.float32) / 255 - lo) / faixa, 0, 1)
+    if CFG.get("mascara_dilata"):
+        k = int(CFG["mascara_dilata"]) * 2 + 1
+        m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
     if espelhado(f): m = cv2.flip(m, 1)
     return cv2.GaussianBlur(m, (0, 0), 1.2)
 
@@ -620,27 +779,38 @@ def sombrear(im, alfa, alfa_s, B):
     return im * (1 - alfa[..., None]) + B * alfa[..., None]
 
 def compor(f, img, crua=False):
+    global MODO
     if espelhado(f): img = cv2.flip(img, 1)
     alfa, alfa_s, brilho, alfa_b, alfa_sb = quadro(f)
+    cores = []                                         # passadas de cor: só as letras marcadas, pintadas por cima
+    for m in USA_COR:
+        MODO = m
+        try: a_, _, _, ab_, _ = quadro(f)
+        finally: MODO = 0
+        if a_.any() or ab_.any(): cores.append((COR_VAL[m], a_, ab_))
     im = img.astype(np.float32); B = BRANCO
-    if alfa_b.any() and "chao_y" in CFG:               # nada de texto de trás passando por cima da mesa/chão
+    if "chao_y" in CFG:                                # nada de texto de trás passando por cima da mesa/chão
         yy = np.arange(H, dtype=np.float32)[:, None]
         corte = np.clip((CFG["chao_y"] - yy) / 25, 0, 1)
-        alfa_b = alfa_b * corte; alfa_sb = alfa_sb * corte
+        if alfa_b.any(): alfa_b = alfa_b * corte; alfa_sb = alfa_sb * corte
+        cores = [(c, a_, ab_ * corte) for c, a_, ab_ in cores]
     if alfa_b.any():                                   # texto atrás: a pessoa volta por cima
         m = mascara(f)
         atras = sombrear(im, alfa_b, alfa_sb, B)
+        for c, _, ab_ in cores: atras = atras * (1 - ab_[..., None]) + c * ab_[..., None]
         im = atras if m is None else im * m[..., None] + atras * (1 - m[..., None])
     im = im * (1 - brilho[..., None]) + B * brilho[..., None]
     im = sombrear(im, alfa, alfa_s, B)
+    for c, a_, _ in cores: im = im * (1 - a_[..., None]) + c * a_[..., None]
     if crua: return im
     return np.clip(im, 0, 255).astype(np.uint8)
 
 def render_hdr(trc):
     """compõe direto nos valores HLG/PQ do base.mp4 (10 bits, BT.2020), sem passar por SDR.
-    Branco do texto = 100% do sinal (HLG): 85% fica acinzentado."""
-    global BRANCO
+    Branco do texto = 100% do sinal (HLG): 85% ficava acinzentado."""
+    global BRANCO, COR_VAL
     BRANCO = CFG.get("branco_hdr", 1.0) * 255
+    COR_VAL = cores_hlg(CFG.get("branco_hdr", 1.0))
     f0, f1, saida = 0, N, "video_mudo.mp4"
     if "--faixa" in sys.argv:                       # render em partes paralelas: --faixa de ate saida.mp4
         i = sys.argv.index("--faixa"); f0, f1, saida = int(sys.argv[i + 1]), min(N, int(sys.argv[i + 2])), sys.argv[i + 3]

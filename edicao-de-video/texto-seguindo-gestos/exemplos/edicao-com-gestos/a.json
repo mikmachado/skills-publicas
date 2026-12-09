@@ -1,0 +1,450 @@
+{
+ "_sobre": "Vídeo 1: título revelado ao abrir as mãos, pra trás, tela cheia, túnel, pra trás, zigue-zague, fechamento.",
+ "quadros": "quadros",
+ "mascara": "mascara",
+ "chao_y": 1530,
+ "luz_na_mao": false,
+ "cores": [
+  "#FF7A1A"
+ ],
+ "titulos": [
+  {
+   "_gesto": "mãos juntas até 1,6 s; abrem 1,62-2,03 s; jogam pra trás 3,9 s",
+   "linhas": [
+    [
+     "COMO FAZER",
+     104,
+     745
+    ],
+    [
+     "EDIÇÃO COM",
+     104,
+     865
+    ],
+    [
+     "*GESTOS*",
+     150,
+     1020
+    ]
+   ],
+   "cx": 540,
+   "abre": [
+    [
+     1.62,
+     0
+    ],
+    [
+     1.72,
+     90
+    ],
+    [
+     1.8,
+     180
+    ],
+    [
+     1.9,
+     250
+    ],
+    [
+     2.03,
+     310
+    ]
+   ],
+   "tras": 3.92
+  }
+ ],
+ "muitos": {
+  "_gesto": "5,5-9 s dedos abrindo e fechando",
+  "t": 6.6,
+  "sai": 9.35,
+  "dur": 0.9,
+  "origem": [
+   540,
+   1050
+  ],
+  "y0": 40,
+  "y1": 1500,
+  "tam": [
+   52,
+   100
+  ],
+  "vel": 40,
+  "opacidade": 0.92,
+  "frases": [
+   "MUITO *TEXTO*",
+   "EDIÇÃO COM *GESTOS*",
+   "PREENCHER A *TELA*",
+   "COMO FAZER",
+   "TEXTO POR *TODO LADO*"
+  ]
+ },
+ "tuneis": [
+  {
+   "_gesto": "9,85-12,45 s círculos com o dedo (horário); 12,7 s joga pra trás",
+   "cx": 500,
+   "cy": 920,
+   "aspecto": 1.18,
+   "r0": 560,
+   "tam": 84,
+   "zmin": 0.48,
+   "zmax": 7.0,
+   "aneis": 9,
+   "vel": 0.13,
+   "giro": 24,
+   "frases": [
+    "UM *TÚNEL* DE TEXTO"
+   ],
+   "maos": [
+    1
+   ],
+   "g0": 9.85,
+   "g1": 12.45,
+   "tras": 12.72,
+   "espiral": true,
+   "foco": 1500,
+   "passo": 2000,
+   "z_fundo": 22000,
+   "z_sai": 750,
+   "vel_mm": 8000,
+   "dist_pessoa": 1300,
+   "linhas_3d": [
+    [
+     "UM *TÚNEL* DE TEXTO",
+     1050,
+     340,
+     0
+    ]
+   ],
+   "intervalo": 0.45,
+   "pre_mm": 45000,
+   "frente_ate_tras": true,
+   "buraco": [
+    520,
+    820,
+    190
+   ],
+   "horario": true,
+   "entrada": 0.1,
+   "desenhar": {
+    "t0": 9.85,
+    "t1": 12.45,
+    "z_dedo": 4900,
+    "borda": 0.3,
+    "mais": 1.0,
+    "linha1": 0,
+    "so_linha1": true,
+    "pontos": [
+     [
+      9.85,
+      372,
+      1353
+     ],
+     [
+      10.0,
+      161,
+      1162
+     ],
+     [
+      10.1,
+      135,
+      909
+     ],
+     [
+      10.2,
+      279,
+      676
+     ],
+     [
+      10.3,
+      465,
+      571
+     ],
+     [
+      10.4,
+      697,
+      609
+     ],
+     [
+      10.5,
+      884,
+      820
+     ],
+     [
+      10.6,
+      799,
+      1188
+     ],
+     [
+      10.7,
+      562,
+      1251
+     ],
+     [
+      10.8,
+      266,
+      1315
+     ],
+     [
+      10.9,
+      224,
+      977
+     ],
+     [
+      11.0,
+      389,
+      681
+     ],
+     [
+      11.1,
+      702,
+      609
+     ],
+     [
+      11.2,
+      761,
+      981
+     ],
+     [
+      11.3,
+      588,
+      1171
+     ],
+     [
+      11.4,
+      313,
+      1065
+     ],
+     [
+      11.5,
+      478,
+      790
+     ],
+     [
+      11.6,
+      604,
+      981
+     ],
+     [
+      11.7,
+      435,
+      1044
+     ],
+     [
+      11.8,
+      516,
+      1023
+     ],
+     [
+      11.9,
+      533,
+      1023
+     ],
+     [
+      12.0,
+      571,
+      985
+     ],
+     [
+      12.1,
+      588,
+      1006
+     ],
+     [
+      12.2,
+      630,
+      1048
+     ],
+     [
+      12.3,
+      626,
+      1091
+     ],
+     [
+      12.4,
+      604,
+      1006
+     ]
+    ],
+    "sentido": 1
+   },
+   "sai": 14.2
+  }
+ ],
+ "formas": [
+  {
+   "_gesto": "14,55-16,97 s zigue-zague com o dedo indo pra direita",
+   "tipo": "caminho",
+   "pontos": [
+    [
+     100,
+     1180
+    ],
+    [
+     310,
+     565
+    ],
+    [
+     395,
+     1350
+    ],
+    [
+     570,
+     490
+    ],
+    [
+     605,
+     1450
+    ],
+    [
+     730,
+     590
+    ],
+    [
+     1000,
+     1420
+    ],
+    [
+     975,
+     650
+    ]
+   ],
+   "suave": false,
+   "por_traco": true,
+   "linhas": [
+    "EFEITO *ZIGUE-ZAGUE*",
+    "EFEITO *ZIGUE-ZAGUE*",
+    "EFEITO *ZIGUE-ZAGUE*",
+    "EFEITO *ZIGUE-ZAGUE*",
+    "EFEITO *ZIGUE-ZAGUE*",
+    "EFEITO *ZIGUE-ZAGUE*",
+    "EFEITO *ZIGUE-ZAGUE*"
+   ],
+   "desl": [
+    12,
+    -14,
+    12,
+    -14,
+    12,
+    -14,
+    12
+   ],
+   "maos": [
+    1
+   ],
+   "g0": 14.5,
+   "g1": 17.0,
+   "fecha": 17.0,
+   "sai": 17.35,
+   "tam": 56,
+   "repetir": true,
+   "rolar": 75,
+   "margem": 110,
+   "fade_ponta": 60,
+   "chaves": [
+    [
+     14.55,
+     0.0
+    ],
+    [
+     14.97,
+     0.1122
+    ],
+    [
+     15.37,
+     0.2486
+    ],
+    [
+     15.65,
+     0.4002
+    ],
+    [
+     16.03,
+     0.5661
+    ],
+    [
+     16.32,
+     0.7162
+    ],
+    [
+     16.6,
+     0.8669
+    ],
+    [
+     16.97,
+     1.0
+    ]
+   ]
+  }
+ ],
+ "blocos": [
+  {
+   "_fala": "ou ainda preencher a tela (legenda antes do gesto de tela cheia)",
+   "linhas": [
+    [
+     "OU AINDA",
+     84
+    ],
+    [
+     "PREENCHER A *TELA*",
+     112
+    ]
+   ],
+   "y0": 230,
+   "t0": 5.25,
+   "sai": 99
+  },
+  {
+   "_fala": "muito simples, apenas com os meus gestos",
+   "linhas": [
+    [
+     "MUITO *SIMPLES*,",
+     104
+    ],
+    [
+     "APENAS COM OS",
+     72
+    ],
+    [
+     "MEUS *GESTOS*",
+     104
+    ]
+   ],
+   "y0": 200,
+   "t0": 17.4,
+   "sai": 21.0
+  }
+ ],
+ "mascara_corte": [
+  0.08,
+  0.3
+ ],
+ "mascara_dilata": 3,
+ "muitos_extra": [
+  {
+   "_gesto": "5,5-9 s dedos abrindo e fechando",
+   "t": 19.25,
+   "sai": 20.85,
+   "dur": 0.8,
+   "origem": [
+    540,
+    1050
+   ],
+   "y0": 560,
+   "y1": 1500,
+   "tam": [
+    52,
+    100
+   ],
+   "vel": 40,
+   "opacidade": 0.85,
+   "frases": [
+    "MUITO *SIMPLES*",
+    "APENAS COM *GESTOS*",
+    "EDIÇÃO COM *GESTOS*",
+    "MUITO *TEXTO*",
+    "TEXTO POR *TODO LADO*"
+   ],
+   "seed": 11
+  }
+ ]
+}
