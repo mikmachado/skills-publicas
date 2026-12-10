@@ -14,7 +14,7 @@ Cerca de 16 s, 9:16. **HDR do iPhone continua HDR.** Tudo é feito com código.
 
 ![](guia/imagens/04.jpg)
 
-**[Guia com imagens](guia/README.md)**: como gravar, como pedir ao Claude e o que dá para trocar.
+**[Guia completo no Google Docs](https://docs.google.com/document/d/1qMWedqiMrlI-WuHhaFQS98s4ROCXg4fLfDBXdyHpwPU/edit)**: como gravar, prompts para colar no Claude e o que dá para trocar. · [Imagens de cada cena](guia/README.md)
 
 ## Como instalar
 
