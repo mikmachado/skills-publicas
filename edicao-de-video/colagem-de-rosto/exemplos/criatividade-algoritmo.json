@@ -1,0 +1,29 @@
+{
+  "video": "~/Downloads/meu-video.MOV",
+  "trechos": {
+    "pensa": [5.0, 2.0], "bico": [11.5, 1.5], "sorri": [17.0, 2.5], "pisca": [22.0, 2.0],
+    "sobr": [25.8, 1.5], "ri": [32.8, 1.7], "lado": [37.0, 2.5], "aperta": [47.5, 2.0],
+    "oh": [55.5, 1.5], "ri2": [59.5, 2.0], "queixo": [1.8, 1.2]
+  },
+  "papeis": {
+    "abertura_olhos": "pensa",
+    "abertura_boca": "bico",
+    "close1": "lado",
+    "close2": "ri",
+    "negativo": "pisca",
+    "abrindo": "sobr",
+    "aberto": ["pensa", "oh", "aperta", "queixo"],
+    "saida": "sorri"
+  },
+  "titulo": ["O que o algoritmo faz", "com a sua criatividade?"],
+  "topo": "criatividade vs. algoritmo",
+  "tarjas": [
+    "a que desconfia da trend",
+    "a que ri do próprio vídeo de 12 views",
+    "a que pensa no gancho por 3 horas",
+    "a que vê o post flopar",
+    "a que segura a ideia “porque não performa”",
+    "a que posta mesmo assim"
+  ],
+  "final": "ela resiste!"
+}
