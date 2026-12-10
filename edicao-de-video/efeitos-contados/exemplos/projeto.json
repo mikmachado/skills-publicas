@@ -1,0 +1,29 @@
+{
+  "takes": "/caminho/da/pasta/com/os/videos",
+  "trechos": [
+    {"arquivo": "IMG_0001.MOV", "de": 5.90, "ate": 8.95},
+    {"arquivo": "IMG_0001.MOV", "de": 9.35, "ate": 12.10},
+    {"arquivo": "IMG_0001.MOV", "de": 13.30, "ate": 21.00},
+    {"arquivo": "IMG_0001.MOV", "de": 21.15, "ate": 24.20},
+    {"arquivo": "IMG_0002.MOV", "de": 8.10, "ate": 11.45},
+    {"arquivo": "IMG_0002.MOV", "de": 11.60, "ate": 15.30},
+    {"arquivo": "IMG_0002.MOV", "de": 15.55, "ate": 20.30},
+    {"arquivo": "IMG_0003.MOV", "de": 2.45, "ate": 8.30, "rampa": [3.05, 4.32, 1.6]},
+    {"arquivo": "IMG_0004.MOV", "de": 2.10, "ate": 7.75}
+  ],
+  "acento": [226, 30, 44],
+  "titulo": "EDITADO",
+  "etiquetas": ["SEM TÍTULO", "SEM NADA", "SEM LEGENDA"],
+  "palavra_zoom": "CERTA",
+  "texto_atras": "ATRÁS DE VOCÊ",
+  "posts": "posts",
+  "objeto": {"nome": "SUA CANECA", "cor": "verde"},
+  "cta": {"chamada": "COMENTA", "palavra": "CANECA", "linha": "e pegue o guia dessa edição"},
+  "cenario": "",
+  "marcas": {
+    "4": {"conta": "@3"},
+    "5": {"conta": "@4"},
+    "6": {"conta": "@5"},
+    "8": {"conta": "@7"}
+  }
+}
